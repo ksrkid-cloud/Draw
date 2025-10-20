@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>🎁 จับบัดดี้ออนไลน์</title>
+<style>
+body { font-family:sans-serif; text-align:center; padding:30px; background:#f5f7fb; }
+input,button { padding:10px; margin:8px; width:250px; border-radius:8px; }
+button { cursor:pointer; background:#007bff; color:#fff; border:none; }
+button:hover{background:#0056b3;}
+#userPanel,#adminPanel{margin-top:20px;}
+#adminPanel{background:#fff;padding:15px;border-radius:10px;width:90%;max-width:500px;margin:0 auto;}
+pre{background:#f0f0f0;text-align:left;padding:10px;border-radius:8px;}
+</style>
+</head>
+<body>
+
+<h2>🎁 ระบบจับบัดดี้ออนไลน์</h2>
+<input type="text" id="name" placeholder="ชื่อของคุณ"><br>
+<input type="password" id="pass" placeholder="รหัสผ่าน (≥4 ตัว)"><br>
+<button onclick="login()">ล็อกอิน / ตั้งรหัส</button>
+
+<div id="userPanel" style="display:none;">
+  <h3>สวัสดี <span id="userName"></span></h3>
+  <button onclick="drawBuddy()">🎲 จับบัดดี้</button>
+  <button onclick="logout()">🔓 ล็อกเอาท์</button>
+  <p id="result"></p>
+  <h4>รายชื่อผู้เข้าร่วม</h4>
+  <pre id="participantsList"></pre>
+</div>
+
+<div id="adminPanel" style="display:none;">
+  <h3>🛠️ แผงควบคุมแอดมิน</h3>
+  <input type="text" id="newName" placeholder="เพิ่มชื่อผู้เข้าร่วม">
+  <button onclick="addUser()">เพิ่มรายชื่อ</button><br>
+  <button onclick="viewAll()">ดูผลทั้งหมด</button>
+  <button onclick="resetAll()">รีเซ็ตผลจับบัดดี้</button>
+  <button onclick="clearUsers()">ล้างรายชื่อผู้เข้าร่วมทั้งหมด</button>
+  <pre id="adminResult"></pre>
+</div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbxvjdKcpcEUYjWFHyveimVKJxX0ZWm-XlfA-usznYUPr3Mk8lJm26i1l5lr0e-7-Lr0Uw/exec"; // <-- เปลี่ยนตรงนี้
+let currentUser=null,isAdmin=false,userHasDrawn=false;
+
+async function postData(action,extra={}) {
+  const form = new URLSearchParams({action,...extra});
+  const res = await fetch(API_URL,{method:"POST",body:form});
+  return res.json();
+}
+
+async function login(){
+  const name=document.getElementById("name").value.trim();
+  const pass=document.getElementById("pass").value.trim();
+  if(!name||!pass) return alert("กรอกชื่อและรหัสก่อน");
+  const res=await postData("login",{name,pass});
+  if(res.error) return alert(res.error);
+  alert(res.msg);
+  currentUser=res.name;
+  isAdmin=res.isAdmin;
+  document.getElementById("userPanel").style.display=isAdmin?"none":"block";
+  document.getElementById("adminPanel").style.display=isAdmin?"block":"none";
+  document.getElementById("userName").textContent=currentUser;
+  await updateStatus();
+}
+
+async function drawBuddy(){
+  if(userHasDrawn) return alert("คุณจับบัดดี้ไปแล้ว");
+  const res=await postData("draw",{name:currentUser});
+  document.getElementById("result").textContent=res.error||res.msg;
+  await updateStatus();
+}
+
+async function updateStatus(){
+  const res = await postData("view",{name: currentUser});
+  if(res.error) return;
+  if(isAdmin){
+    document.getElementById("adminResult").textContent =
+      res.data.map(u=>`${u.Name} → ${u.HasDrawn==="TRUE"?"จับแล้ว":"ยังไม่จับ"}`).join("\n");
+  } else {
+    userHasDrawn = res.me.HasDrawn==="TRUE";
+    document.getElementById("participantsList").textContent =
+      res.participants.map(u=>`${u.name} → ${u.drawn?"จับแล้ว":"ยังไม่จับ"}`).join("\n");
+  }
+}
+
+function logout(){
+  currentUser=null; isAdmin=false; userHasDrawn=false;
+  document.getElementById("userPanel").style.display="none";
+  document.getElementById("adminPanel").style.display="none";
+  document.getElementById("name").value="";
+  document.getElementById("pass").value="";
+  document.getElementById("result").textContent="";
+  document.getElementById("participantsList").textContent="";
+  document.getElementById("adminResult").textContent="";
+}
+
+async function addUser(){
+  const newName=document.getElementById("newName").value.trim();
+  if(!newName) return alert("กรุณากรอกชื่อใหม่");
+  const res=await postData("add_user",{name:currentUser,newName});
+  alert(res.msg||res.error);
+  await
